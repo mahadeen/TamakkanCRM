@@ -1,9 +1,7 @@
 name: CD Publish Docker Image
 
 on:
-  workflow_run:
-    workflows: ['CI Main']
-    types: [completed]
+  push:
     branches: [main]
   workflow_dispatch:
 
@@ -16,30 +14,18 @@ concurrency:
 
 jobs:
   build-and-push:
-    if: >-
-      github.event_name == 'workflow_dispatch' ||
-      (github.event.workflow_run.event == 'push' &&
-       github.event.workflow_run.conclusion == 'success' &&
-       github.event.workflow_run.head_branch == 'main')
     runs-on: ubuntu-latest
     timeout-minutes: 90
     permissions:
       contents: read
       packages: write
     steps:
-      - name: Resolve source commit
-        id: source
-        env:
-          RUN_SHA: ${{ github.event.workflow_run.head_sha }}
-        run: echo "sha=${RUN_SHA:-$GITHUB_SHA}" >> "$GITHUB_OUTPUT"
-
       - name: Resolve lowercase image name
         run: echo "IMAGE_NAME=ghcr.io/${GITHUB_REPOSITORY,,}" >> "$GITHUB_ENV"
 
-      - name: Checkout tested commit
+      - name: Checkout
         uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
         with:
-          ref: ${{ steps.source.outputs.sha }}
           persist-credentials: false
 
       - name: Set up Docker Buildx
@@ -73,6 +59,6 @@ jobs:
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
           build-args: |
-            APP_VERSION=${{ steps.source.outputs.sha }}
+            APP_VERSION=${{ github.sha }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
